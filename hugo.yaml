@@ -13,6 +13,17 @@ markup:
   goldmark:
     renderer:
       unsafe: true
+    extensions:
+      # 数学公式：把 $...$ / $$...$$ 原样交给 KaTeX，不被 Markdown 当普通字符处理
+      passthrough:
+        enable: true
+        delimiters:
+          block:
+            - ['\[', '\]']
+            - ['$$', '$$']
+          inline:
+            - ['\(', '\)']
+            - ['$', '$']
 
 outputs:
   home:

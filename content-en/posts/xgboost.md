@@ -6,6 +6,7 @@ tags: ["Machine Learning", "Gradient Boosting"]
 comments: true
 ShowToc: true
 TocOpen: false
+math: true
 ---
 
 In 2016 something happened on Kaggle that made statisticians a little uncomfortable: a library called XGBoost began showing up in more and more winning solutions, and by 2017 it was the default starting point for tabular-data competitions. The idea behind it — gradient boosting — had been laid out systematically by Friedman back in 1999. XGBoost invented no new statistical idea. What it did was rewrite gradient boosting from a piece of runnable pseudocode into a precision engineering machine.
@@ -32,46 +33,50 @@ None of these three things is statistical theory. All of them are engineering. T
 
 The first threshold to understanding XGBoost is to give up the intuitive textbook line: "each tree fits the residual of the previous round." That is an approximate description of gradient boosting; XGBoost takes another path — straight at the objective function.
 
-At round `t`, the model is the sum of the first `t-1` rounds plus a new tree `f_t`:
+At round $t$, the model is the sum of the first $t-1$ rounds plus a new tree $f_t$:
 
-```
-ŷ_i^(t) = ŷ_i^(t-1) + f_t(x_i)
-```
+$$
+\hat{y}_i^{(t)} = \hat{y}_i^{(t-1)} + f_t(\mathbf{x}_i)
+$$
 
 The objective is loss plus regularisation:
 
-```
-Obj^(t) = Σ_i l(y_i, ŷ_i^(t)) + Σ_k Ω(f_k)
-```
+$$
+\text{Obj}^{(t)} = \sum_i l\left(y_i, \hat{y}_i^{(t)}\right) + \sum_k \Omega(f_k)
+$$
 
-Do a second-order Taylor expansion around `ŷ_i^(t-1)`, treating the new tree `f_t(x_i)` as the increment:
+Do a second-order Taylor expansion around $\hat{y}_i^{(t-1)}$, treating the new tree $f_t(\mathbf{x}_i)$ as the increment:
 
-```
-Obj^(t) ≈ Σ_i [ g_i · f_t(x_i) + ½ · h_i · f_t(x_i)² ] + Ω(f_t) + const
+$$
+\text{Obj}^{(t)} \approx \sum_i \left[ g_i f_t(\mathbf{x}_i) + \tfrac{1}{2} h_i f_t^2(\mathbf{x}_i) \right] + \Omega(f_t) + \text{const}
+$$
 
-where  g_i = ∂l(y_i, ŷ^(t-1)) / ∂ŷ     first derivative
-       h_i = ∂²l(y_i, ŷ^(t-1)) / ∂ŷ²   second derivative
-```
+where $g_i$ and $h_i$ are the first and second derivatives of the loss with respect to the prediction:
 
-The key step comes next. Split the tree into a "structure `q`" and "leaf weights `w`": `f_t(x) = w_{q(x)}`, where `q` maps a sample to a leaf and `w` is the value of each leaf. Let the regularisation term be `Ω(f) = γT + ½λ Σ w_j²` (`T` is the number of leaves). Group samples by leaf, write `I_j` for the set of samples falling into leaf `j`, `G_j = Σ_{i∈I_j} g_i` and `H_j = Σ_{i∈I_j} h_i`, and the objective becomes:
+$$
+g_i = \frac{\partial\, l(y_i, \hat{y}^{(t-1)})}{\partial \hat{y}}, \qquad
+h_i = \frac{\partial^2 l(y_i, \hat{y}^{(t-1)})}{\partial \hat{y}^2}
+$$
 
-```
-Obj^(t) = Σ_j [ G_j · w_j + ½(H_j + λ) · w_j² ] + γT
-```
+The key step comes next. Split the tree into a "structure $q$" and "leaf weights $w$": $f_t(\mathbf{x}) = w_{q(\mathbf{x})}$, where $q$ maps a sample to a leaf and $w$ is the value of each leaf. Let the regularisation term be $\Omega(f) = \gamma T + \tfrac{1}{2}\lambda \sum_j w_j^2$ ($T$ is the number of leaves). Group samples by leaf, write $I_j$ for the set of samples falling into leaf $j$, $G_j = \sum_{i \in I_j} g_i$ and $H_j = \sum_{i \in I_j} h_i$, and the objective becomes:
 
-Minimising over `w_j` gives the optimal weight for each leaf:
+$$
+\text{Obj}^{(t)} = \sum_j \left[ G_j w_j + \tfrac{1}{2}(H_j + \lambda) w_j^2 \right] + \gamma T
+$$
 
-```
-w_j* = −G_j / (H_j + λ)
-```
+Minimising over $w_j$ gives the optimal weight for each leaf:
+
+$$
+w_j^{*} = -\frac{G_j}{H_j + \lambda}
+$$
 
 Substituting back, the minimum of the whole objective depends only on the structure of the tree:
 
-```
-Obj* = −½ Σ_j G_j²/(H_j + λ) + γT
-```
+$$
+\text{Obj}^{*} = -\tfrac{1}{2} \sum_j \frac{G_j^2}{H_j + \lambda} + \gamma T
+$$
 
-**This line is the heart of XGBoost.** It compresses "how good is this tree" into a scalar: each leaf contributes `G²/(H+λ)`, and the more leaves there are, the larger the penalty `γT`. Split decisions no longer rely on the indirect notion of "fitting residuals"; they look directly at whether the objective will decrease.
+**This line is the heart of XGBoost.** It compresses "how good is this tree" into a scalar: each leaf contributes $G^2/(H+\lambda)$, and the more leaves there are, the larger the penalty $\gamma T$. Split decisions no longer rely on the indirect notion of "fitting residuals"; they look directly at whether the objective will decrease.
 
 ## 3. The meaning and limits of the second derivative
 
@@ -93,9 +98,9 @@ The second derivative also has two concrete constraints:
 
 Substituting the optimal leaf weight back before and after a split gives the split gain:
 
-```
-Gain = ½ [ G_L²/(H_L+λ) + G_R²/(H_R+λ) − (G_L+G_R)²/(H_L+H_R+λ) ] − γ
-```
+$$
+\text{Gain} = \tfrac{1}{2}\left[ \frac{G_L^2}{H_L+\lambda} + \frac{G_R^2}{H_R+\lambda} - \frac{(G_L+G_R)^2}{H_L+H_R+\lambda} \right] - \gamma
+$$
 
 Only `Gain > 0` is worth splitting on; `γ` here is the "minimum gain threshold".
 
@@ -105,7 +110,7 @@ Only `Gain > 0` is worth splitting on; `γ` here is the "minimum gain threshold"
 
 You cannot enumerate every split point. XGBoost uses an approximate algorithm: pick a batch of candidate split points by quantiles of the feature values, then choose the one with the largest gain.
 
-But the key detail is **which quantiles**. The answer is weighted by `h_i`, not counted by samples. The reason hides in the second-order Taylor expansion: the objective is approximately `Σ ½ h_i (f(x_i) − the remaining residual)²`, so a sample with large `h_i` carries more weight in the objective and its position is more deserving of being kept as a candidate split point. The paper calls this a weighted quantile sketch and provides a proof with error bounds — it is not a heuristic invented on a whim.
+But the key detail is **which quantiles**. The answer is weighted by $h_i$, not counted by samples. The reason hides in the second-order Taylor expansion: the objective is approximately $\sum_i \tfrac{1}{2} h_i \left(f(\mathbf{x}_i) - r_i\right)^2$ (with $r_i$ the current residual), so a sample with large $h_i$ carries more weight in the objective and its position is more deserving of being kept as a candidate split point. The paper calls this a weighted quantile sketch and provides a proof with error bounds — it is not a heuristic invented on a whim.
 
 Parallelism also happens here, and not where many people think. **The third counter-intuitive point**: boosting trees grow one after another in series; there is no parallelism between trees. XGBoost's parallelism lives inside a single tree — each feature is pre-sorted by value into a column block, and at split time multiple threads each scan a batch of features. It is **feature-level parallelism**, not tree-level parallelism. Getting this straight is what keeps you from misreading the name "parallel boosting".
 
