@@ -36,3 +36,26 @@
 .stat-sep {
     opacity: 0.45;
 }
+
+/* ===== 搜索页兜底提示（脚本未加载 / 旧缓存时显示） ===== */
+
+.search-fallback {
+    margin-top: 1.2rem;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--entry);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.search-fallback-title {
+    margin: 0 0 0.25rem;
+    font-weight: 600;
+    color: var(--primary);
+}
+
+.search-fallback-hint {
+    margin: 0;
+    color: var(--secondary);
+}

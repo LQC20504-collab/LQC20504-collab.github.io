@@ -1,0 +1,86 @@
+{{- define "main" }}
+
+{{- /*
+  站点级覆盖主题的 search.html。
+  与主题原版保持一致，仅做两处加固：
+  1. 输入框不再默认 disabled —— 即使搜索脚本没加载出来，也不会是一个「点不进去的灰框」；
+  2. 脚本加载失败时给出可见提示（强制刷新），并把输入框解禁。
+*/ -}}
+
+<header class="page-header">
+    <h1>{{- (printf "%s&nbsp;" .Title ) | htmlUnescape -}}
+        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+    </h1>
+    {{- if .Description }}
+    <div class="post-description">
+        {{ .Description }}
+    </div>
+    {{- end }}
+    {{- if not (.Param "hideMeta") }}
+    <div class="post-meta">
+        {{- partial "translation_list.html" . -}}
+    </div>
+    {{- end }}
+</header>
+
+<div id="searchbox" class="searchbox">
+    <input id="searchInput" placeholder="{{ .Params.placeholder | default (printf "%s ↵" .Title) }}"
+        aria-label="search" type="search" autocomplete="off" maxlength="64">
+    <ul id="searchResults" class="searchResults" aria-label="search results"></ul>
+</div>
+
+<div id="searchFallback" class="search-fallback" hidden>
+    <p class="search-fallback-title">{{ i18n "search_fail_title" | default "搜索没能加载出来" }}</p>
+    <p class="search-fallback-hint">
+        {{ i18n "search_fail_hint" | default "多半是浏览器缓存了旧页面（部署后脚本文件名会变）。按 Ctrl+Shift+R（Mac 上 Cmd+Shift+R）强制刷新即可恢复。" }}
+    </p>
+</div>
+
+<script>
+    /*
+     * 兜底逻辑（纯 ES5，不依赖主题打包出来的 search.<hash>.js，也不依赖 Fuse）。
+     * 主题脚本加载成功时，会在 window load 立刻把 #searchInput 的 disabled 去掉并 focus；
+     * 所以 2 秒后如果输入框还是 disabled，基本可以断定脚本 404 / 被拦截 / 语法不被支持。
+     */
+    (function () {
+        var input = document.getElementById('searchInput');
+        var tip = document.getElementById('searchFallback');
+
+        function revealFallback() {
+            if (!input) return;
+            input.disabled = false;
+            if (tip) tip.hidden = false;
+        }
+
+        function check() {
+            if (input && input.disabled) revealFallback();
+        }
+
+        if (document.readyState === 'complete') {
+            setTimeout(check, 0);
+        } else {
+            window.addEventListener('load', function () {
+                setTimeout(check, 2000);
+            });
+        }
+
+        // 输入框可输入但结果区永远没反应，且 Fuse 根本没定义 —— 同样提示
+        if (input) {
+            input.addEventListener('input', function () {
+                if (typeof window.Fuse !== 'undefined' || !tip || !tip.hidden) return;
+                setTimeout(function () {
+                    var list = document.getElementById('searchResults');
+                    if (input.value.trim() && (!list || list.children.length === 0)) {
+                        revealFallback();
+                    }
+                }, 600);
+            });
+        }
+    })();
+</script>
+
+{{- end }}{{/* end main */}}
